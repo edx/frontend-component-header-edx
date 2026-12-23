@@ -1,5 +1,5 @@
 {
-  "branch": "master",
+  "branches": ["master"],
   "tagFormat": "v${version}",
   "verifyConditions": [
     "@semantic-release/npm",

@@ -3,21 +3,28 @@ on:
   push:
     branches:
     - master
+
+permissions:
+  contents: read
+
 jobs:
   release:
     name: Release
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # to publish a GitHub release and push the tag
+      issues: write # to comment on released issues
+      pull-requests: write # to comment on released pull requests
+      id-token: write # for npm trusted publishing (OIDC) and provenance
     steps:
     - name: Checkout
       uses: actions/checkout@v7
       with:
         fetch-depth: 0
-    - name: Setup Nodejs Env
-      run: echo "NODE_VER=`cat .nvmrc`" >> $GITHUB_ENV
     - name: Setup Node.js
       uses: actions/setup-node@v7
       with:
-        node-version: ${{ env.NODE_VER }}
+        node-version-file: '.nvmrc'
     - name: Install dependencies
       run: npm ci
     - name: Validate package-lock.json changes
@@ -32,10 +39,15 @@ jobs:
       uses: codecov/codecov-action@v7
     - name: Build
       run: npm run build
-    - name: Release
-      uses: cycjimmy/semantic-release-action@v2
+    # Trusted publishing needs Node 22.14+ and npm 11.5.1+. The build stays on .nvmrc;
+    # only the release step runs on Node 24, which ships npm 11.
+    - name: Setup Node.js for release
+      uses: actions/setup-node@v7
       with:
-        semantic_version: 16
+        node-version: 24
+    - name: Release
+      # npm publishes through the trusted publisher for this workflow (no npm token).
+      # Keep @25: it is the first major with trusted publishing, and @26 needs Node 26.13+.
+      run: npx semantic-release@25
       env:
         GITHUB_TOKEN: ${{ secrets.SEMANTIC_RELEASE_GITHUB_TOKEN }}
-        NPM_TOKEN: ${{ secrets.SEMANTIC_RELEASE_NPM_TOKEN }}
